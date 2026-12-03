@@ -1,0 +1,77 @@
+/*
+ * ============================================================
+ *  CatLean 0.1.3 (Minecraft 26.2, Fabric) - DEOBFUSCATED
+ *  deobf by Pusia
+ *  Reverse engineering, deobfuscation and full source
+ *  reconstruction of this project: deobf by Pusia
+ * ============================================================
+ */
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.version
+group = project.group
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://repo.viaversion.com' }
+    // Pre-empt Loom's forceLWJGLFromMavenCentral: a repo already named
+    // "MavenCentralLWJGL" makes it a no-op, so org.lwjgl resolves here
+    // (MC 26.2 uses mojang-patched lwjgl 3.4.1-mojang-* not on Maven Central).
+    maven { name = 'MavenCentralLWJGL'; url = 'https://libraries.minecraft.net/' }
+}
+
+loom {
+    accessWidenerPath = file('src/main/resources/catlean.accesswidener')
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    runtimeOnly "net.fabricmc:fabric-language-kotlin:${project.fabric_kotlin_version}"
+
+    // kotlin stdlib, kotlinx-serialization, jsvg, netty-socks, media-player-info: bundled by the original jar
+    implementation files('libs/catlean-bundled-libs.jar')
+    compileOnly 'com.viaversion:viaversion-common:5.5.1'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release.set(25)
+    options.compilerArgs << '-Xmaxerrs' << '100000' << '-nowarn'
+}
+
+
+jar {
+    // the original ships its libraries unrelocated inside the mod jar
+    from(zipTree('libs/catlean-bundled-libs.jar')) {
+        exclude 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.RSA', 'module-info.class'
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest {
+        attributes(
+            'Deobf-By': 'Pusia',
+            'Deobf-Edition': 'deobf by Pusia',
+            'Implementation-Title': 'CatLean (deobf by Pusia)'
+        )
+    }
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(27)
+}
+
+tasks.withType(JavaExec).configureEach {
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
+tasks.register('printCompileClasspath') {
+    doLast { file("$buildDir/compile-classpath.txt").text = sourceSets.main.compileClasspath.asPath }
+}
+
+tasks.register('printRepos') {
+    doLast { repositories.each { println "REPO: ${it.name} ${it.url}" } }
+}
